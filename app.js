@@ -7,6 +7,7 @@ const fields = {
     species : element("species"),
     assortment : element("assortment"),
     diameter : element("diameter"),
+    topDiameter : element("top-diameter"),
     length : element("length"),
     bark : element("bark"),
     originPlot : element("origin-plot"),
@@ -205,6 +206,17 @@ const coniferAssortments = ["Stammholz Nadel lang", "Standardlänge Nadel kurz B
     "Stammholz Nadel Masten B", "Wertholz Nadel A (B)", "Sonstige", "Brennholz", "Sägeholz"];
 const otherAssortments = ["Sägeholz", "Industrieholz", "Brennholz", "Palisaden", "Mastholz", "Sonstiges"];
 
+function validTopDiameter(value)
+{
+    return Number.isFinite(value) && value >= 2 && value <= 150 &&
+        Math.abs(value * 10 - Math.round(value * 10)) < 1e-7;
+}
+
+function updateTopDiameterField()
+{
+    element("top-diameter-field").hidden = fields.assortment.value !== "Sägeholz";
+}
+
 function updateAssortments(selected = fields.assortment.value, preserveLegacy = false)
 {
     const values = coniferSpecies.has(fields.species.value) ? coniferAssortments : otherAssortments;
@@ -220,6 +232,7 @@ function updateAssortments(selected = fields.assortment.value, preserveLegacy = 
         fields.assortment.add(legacy);
     }
     fields.assortment.value = Array.from(fields.assortment.options).some((option) => option.value === selected) ? selected : "";
+    updateTopDiameterField();
 }
 
 function applyDefaults(defaults)
@@ -333,7 +346,7 @@ function switchList(id)
     {
         return false;
     }
-    if ((editingId || fields.diameter.value.trim() || fields.number.value.trim() || element("review-bark").open || hasUnsavedLocation()) &&
+    if ((editingId || fields.diameter.value.trim() || fields.topDiameter.value.trim() || fields.number.value.trim() || element("review-bark").open || hasUnsavedLocation()) &&
         !window.confirm("Ungespeicherte Stamm- oder Standorteingaben verwerfen und die Liste wechseln?"))
     {
         updateListSelect();
@@ -354,6 +367,7 @@ function switchList(id)
         refreshLocation();
     }
     fields.diameter.value = "";
+    fields.topDiameter.value = "";
     save();
     render();
     return true;
@@ -635,6 +649,10 @@ function render()
         {
             subtitle.textContent += ` · Herkunft: ${entry.originPlot.name}`;
         }
+        if (validTopDiameter(entry.topDiameterCm))
+        {
+            subtitle.textContent += ` · Zopf ${entry.topDiameterCm.toLocaleString("de-DE")} cm o.R.`;
+        }
         detail.append(title, subtitle);
         const actions = document.createElement("div");
         actions.className = "entry-actions";
@@ -730,6 +748,7 @@ function startEdit(id)
     selectSpecies(entry.species);
     updateAssortments(entry.assortment, true);
     fields.diameter.value = String(entry.diameter).replace(".", ",");
+    fields.topDiameter.value = validTopDiameter(entry.topDiameterCm) ? String(entry.topDiameterCm).replace(".", ",") : "";
     fields.length.value = String(entry.length).replace(".", ",");
     fields.bark.dataset.manual = hasBark(entry) ? "true" : "false";
     fields.bark.value = hasBark(entry) ? String(entry.barkDeductionCm).replace(".", ",") : "";
@@ -754,6 +773,7 @@ function finishEdit()
     element("submit-entry").querySelector("span:nth-child(2)").textContent = "Stamm speichern";
     element("cancel-edit").hidden = true;
     fields.diameter.value = "";
+    fields.topDiameter.value = "";
     fields.number.value = "";
     fields.originPlot.querySelector("option[data-imported]")?.remove();
     const originId = lists.find((list) => list.id === activeId)?.defaultOriginPlotId;
@@ -800,6 +820,8 @@ form.addEventListener("submit", (event) => {
     const length = parseNumber(fields.length.value);
     const bark = parseBark(fields.bark.value);
     const numberText = fields.number.value.trim();
+    const topDiameterText = fields.assortment.value === "Sägeholz" ? fields.topDiameter.value.trim() : "";
+    const topDiameter = parseNumber(topDiameterText);
     const number = numberText === "" ? activeListNumber() : Number(numberText);
     const missing = [];
     if ((numberText !== "" && !/^\d+$/.test(numberText)) || !Number.isSafeInteger(number) || number < 1 || number > 1000000000 || numberUsed(fields.polter.value, number, activeId, editingId || ""))
@@ -821,6 +843,10 @@ form.addEventListener("submit", (event) => {
     if (!diameter || diameter > 1000)
     {
         missing.push([ fields.diameter, "gültigen Mittendurchmesser" ]);
+    }
+    if (topDiameterText && !validTopDiameter(topDiameter))
+    {
+        missing.push([fields.topDiameter, "gültigen Zopfdurchmesser (2 bis 150 cm, höchstens eine Nachkommastelle)"]);
     }
     if (!length || length > 1000)
     {
@@ -870,6 +896,10 @@ form.addEventListener("submit", (event) => {
         barkDeductionCm : bark,
         grade
     };
+    if (topDiameterText)
+    {
+        record.topDiameterCm = topDiameter;
+    }
     const selectedOrigin = fields.originPlot.selectedOptions[0];
     const previousOrigin = entries[index]?.originPlot;
     if (selectedOrigin?.value)
@@ -934,6 +964,10 @@ Object.values(fields).forEach((field) => {
         {
             updateAssortments();
         }
+        if (field === fields.assortment)
+        {
+            updateTopDiameterField();
+        }
         if (field === fields.diameter || field === fields.species)
         {
             updateBarkSuggestion();
@@ -970,7 +1004,7 @@ function choosePolter(wanted)
         save();
         return;
     }
-    if (!noActiveList && (editingId || fields.diameter.value.trim() || fields.number.value.trim() || element("review-bark").open || hasUnsavedLocation()) &&
+    if (!noActiveList && (editingId || fields.diameter.value.trim() || fields.topDiameter.value.trim() || fields.number.value.trim() || element("review-bark").open || hasUnsavedLocation()) &&
         !window.confirm("Ungespeicherte Stamm- oder Standorteingaben verwerfen und den Polter wechseln?"))
     {
         fields.polter.value = selectedPolter;

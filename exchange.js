@@ -243,6 +243,7 @@ function validImport(data)
                 typeof entry.assortment !== "string" || !["A", "B", "C", "D", "K"].includes(entry.grade) ||
                 !Number.isFinite(entry.diameter) || entry.diameter <= 0 || entry.diameter > 1000 ||
                 !Number.isFinite(entry.length) || entry.length <= 0 || entry.length > 1000 ||
+                (entry.topDiameterCm !== undefined && !validTopDiameter(entry.topDiameterCm)) ||
                 (entry.barkDeductionCm !== undefined && !hasBark(entry)) || !validOriginPlot(entry.originPlot))
             {
                 return false;
@@ -339,7 +340,7 @@ element("export-csv").addEventListener("click", () => {
     downloadFile(exportName("csv"), exportCsv(), "text/csv;charset=utf-8");
 });
 element("export-summary-pdf").addEventListener("click", () => {
-    if ((editingId || fields.diameter.value.trim() || fields.number.value.trim()) &&
+    if ((editingId || fields.diameter.value.trim() || fields.topDiameter.value.trim() || fields.number.value.trim()) &&
         !window.confirm("Der begonnene Stamm ist noch nicht gespeichert und erscheint nicht in der Auswertung. Trotzdem drucken?"))
     {
         return;
