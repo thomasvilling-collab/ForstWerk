@@ -849,9 +849,9 @@ form.addEventListener("submit", (event) => {
         missing.push([fields.topDiameter, "gültigen Zopfdurchmesser (2 bis 150 cm, höchstens eine Nachkommastelle)"]);
     }
     else if (topDiameterText && diameter && bark !== null && bark < diameter &&
-        topDiameter + 1e-8 < diameter - bark)
+        topDiameter > diameter - bark + 1e-8)
     {
-        missing.push([fields.topDiameter, "Zopfdurchmesser mindestens so groß wie den Mittendurchmesser ohne Rinde"]);
+        missing.push([fields.topDiameter, "einen Zopfdurchmesser bis zum Mittendurchmesser ohne Rinde"]);
     }
     if (!length || length > 1000)
     {
