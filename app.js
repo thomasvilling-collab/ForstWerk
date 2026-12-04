@@ -74,6 +74,7 @@ let grade = "";
 let editingId = null;
 let storageAvailable = true;
 let storageBlocked = false;
+let lastSavedState = null;
 let lists = [{id : makeId(), name : "Holzliste 1", entries : [], defaults : {}}];
 let activeId = lists[0].id;
 let limits = {diameterMin : 5, diameterMax : 100, lengthMin : 1, lengthMax : 20};
@@ -113,7 +114,7 @@ function activeListNumber()
     return candidate;
 }
 
-function normalizeNumbers(list)
+function normalizeNumbers(list, previewImport = false)
 {
     const used = new Set();
     let highest = 0;
@@ -122,7 +123,8 @@ function normalizeNumbers(list)
         if (entry.number !== undefined)
         {
             const key = JSON.stringify([polterKey(entry.polter), entry.number]);
-            if (!Number.isSafeInteger(entry.number) || entry.number < 1 || entry.number > 1000000000 || used.has(key))
+            if (!Number.isSafeInteger(entry.number) || entry.number < 1 || entry.number > 1000000000 ||
+                (!previewImport && used.has(key)))
             {
                 throw new Error("Ungültige Stammnummer");
             }
@@ -139,6 +141,10 @@ function normalizeNumbers(list)
     {
         if (entry.number === undefined)
         {
+            if (next > 1000000000)
+            {
+                throw new Error("Ungültige Stammnummer");
+            }
             entry.number = next++;
         }
     }
@@ -499,9 +505,27 @@ function save()
     }
     const state = {version : 2, lists, activeId, limits, nextFocus, nextByPolter};
     updateListSelect();
+    persistState(state);
+    if (typeof updateBackupReminder === "function")
+    {
+        updateBackupReminder();
+    }
+}
+
+function persistState(state)
+{
     try
     {
-        localStorage.setItem(storageKey, JSON.stringify(state));
+        if (localStorage.getItem(storageKey) !== lastSavedState)
+        {
+            storageAvailable = false;
+            element("storage-status").textContent =
+                "Änderungen aus einem anderen Tab erkannt. Diese Eingaben sind noch nicht gespeichert. Sichere sie per JSON-Export.";
+            return false;
+        }
+        const serialized = JSON.stringify(state);
+        localStorage.setItem(storageKey, serialized);
+        lastSavedState = serialized;
         storageAvailable = true;
         element("storage-status").textContent = "Auf diesem Gerät gespeichert";
     }
@@ -511,10 +535,7 @@ function save()
         element("storage-status").textContent =
             "Speichern auf diesem Gerät nicht möglich. Die Eingaben sind nur vorübergehend vorhanden.";
     }
-    if (typeof updateBackupReminder === "function")
-    {
-        updateBackupReminder();
-    }
+    return storageAvailable;
 }
 
 function restore()
@@ -591,6 +612,7 @@ function restore()
         }
         applyDefaults(active.defaults);
         selectedPolter = fields.polter.value.trim();
+        lastSavedState = raw;
     }
     catch (error)
     {
@@ -912,23 +934,36 @@ form.addEventListener("submit", (event) => {
         record.originPlot = previousOrigin?.id === selectedOrigin.value ? previousOrigin :
             {id : selectedOrigin.value, name : selectedOrigin.text};
     }
+    const pendingEntries = entries.map(stem => ({...stem}));
     if (index >= 0)
     {
-        entries[index] = record;
-        list.nextNumber = Math.max(list.nextNumber || 1, record.number + 1);
+        pendingEntries[index] = record;
     }
     else
     {
-        entries.push(record);
-        list.nextNumber = Math.max(list.nextNumber || 1, record.number + 1);
+        pendingEntries.push(record);
     }
+    const assigned = previousOrigin ? 0 : setOpenOrigins(pendingEntries, record.originPlot, true);
+    const updatedList = {
+        ...list, entries: pendingEntries, defaults: currentDefaults(),
+        nextNumber: Math.max(list.nextNumber || 1, record.number + 1)
+    };
     if (numberingChanged)
     {
-        list.nextSequence = number + 1;
+        updatedList.nextSequence = number + 1;
     }
-    const assigned = previousOrigin ? 0 : setOpenOrigins(entries, record.originPlot, true);
+    const updatedLists = lists.map(item => item === list ? updatedList : item);
+    if (storageBlocked || !persistState({version: 2, lists: updatedLists, activeId, limits, nextFocus, nextByPolter}))
+    {
+        element("form-error").textContent = "Stamm nicht gespeichert. Deine Eingaben stehen weiterhin im Formular.";
+        element("form-error").hidden = false;
+        return;
+    }
+    lists = updatedLists;
+    entries = pendingEntries;
     finishEdit();
-    save();
+    updateListSelect();
+    updateBackupReminder();
     if (assigned)
     {
         listOriginStatus.textContent = `Herkunft bei ${assigned} weiteren Stämmen ergänzt.`;

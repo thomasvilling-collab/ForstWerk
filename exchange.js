@@ -257,7 +257,7 @@ function validImport(data)
         }
         try
         {
-            normalizeNumbers(list);
+            normalizeNumbers(list, true);
             return true;
         }
         catch (error)
@@ -267,25 +267,154 @@ function validImport(data)
     });
 }
 
+function stemImportDifferences(local, incoming)
+{
+    const show = (value) => value === undefined ? "–" : String(value);
+    const fields = [
+        ["Stammnummer", local.number, incoming.number],
+        ["Polter", polterKey(local.polter), polterKey(incoming.polter)],
+        ["Holzart", local.species, incoming.species],
+        ["Sortiment", local.assortment, incoming.assortment],
+        ["Güte", local.grade, incoming.grade],
+        ["MD (cm)", local.diameter, incoming.diameter],
+        ["Zopf (cm)", local.topDiameterCm, incoming.topDiameterCm],
+        ["Länge (m)", local.length, incoming.length],
+        ["Rindenabzug (cm)", local.barkDeductionCm, incoming.barkDeductionCm],
+        ["Herkunft", local.originPlot?.id, incoming.originPlot?.id]
+    ];
+    return fields.filter(([, before, after]) => before !== after)
+        .map(([label, before, after]) => `${label} ${show(before)} → ${show(after)}`);
+}
+
+function importPlan(selected)
+{
+    const knownLists = new Map(lists.map((list) => [list.id, list]));
+    const stems = new Map();
+    const numbers = new Map();
+    const incomingNumbers = new Map();
+    const numberKey = (entry) => JSON.stringify([polterKey(entry.polter), entry.number]);
+    for (const list of selected)
+    {
+        for (const entry of list.entries)
+        {
+            const key = numberKey(entry);
+            incomingNumbers.set(key, (incomingNumbers.get(key) || 0) + 1);
+        }
+    }
+    function register(list, entry)
+    {
+        stems.set(entry.id, {list, entry});
+        numbers.set(numberKey(entry), list.name);
+    }
+    for (const list of lists)
+    {
+        for (const entry of list.entries)
+        {
+            register(list, entry);
+        }
+    }
+    return selected.map((list) => {
+        const local = knownLists.get(list.id);
+        const additions = [];
+        const conflicts = [];
+        const localPolters = local ? listPolters(local).map(polterKey) : [];
+        let unchanged = 0;
+        for (const entry of list.entries)
+        {
+            const existing = stems.get(entry.id);
+            let conflict = "";
+            if (existing)
+            {
+                if (existing.list.id !== list.id)
+                {
+                    conflict = `bereits in „${existing.list.name}“ vorhanden`;
+                }
+                else
+                {
+                    const differences = stemImportDifferences(existing.entry, entry);
+                    if (!differences.length)
+                    {
+                        unchanged++;
+                        continue;
+                    }
+                    conflict = "Abweichung (vorhanden → Datei): " + differences.join(", ");
+                }
+            }
+            else if (localPolters.length && !localPolters.includes(polterKey(entry.polter)))
+            {
+                conflict = `Polter „${entry.polter}“ passt nicht zur vorhandenen Liste`;
+            }
+            else if (numbers.has(numberKey(entry)))
+            {
+                conflict = `Nummer im Polter „${entry.polter}“ schon in „${numbers.get(numberKey(entry))}“ vergeben`;
+            }
+            else if (incomingNumbers.get(numberKey(entry)) > 1)
+            {
+                conflict = `Nummer kommt im Polter „${entry.polter}“ mehrfach in der Auswahl vor`;
+            }
+            if (conflict)
+            {
+                conflicts.push(`Stamm ${entry.number} – ${conflict}`);
+                continue;
+            }
+            additions.push(entry);
+            register(list, entry);
+        }
+        return {list, local, additions, conflicts, unchanged};
+    });
+}
+
+function selectedImportLists()
+{
+    return Array.from(element("import-lists").querySelectorAll("input:checked"),
+        (checkbox) => importCandidates[Number(checkbox.value)]);
+}
+
+function showImportPlan()
+{
+    const preview = element("import-details");
+    preview.replaceChildren();
+    const plan = importPlan(selectedImportLists());
+    for (const {list, local, additions, conflicts, unchanged} of plan)
+    {
+        appendText(preview, "p", `${list.name} · ${local ? "Vorhandene Liste ergänzen" : "Neue Liste"} · ${additions.length} neue Stämme · ${unchanged} unverändert`);
+        if (conflicts.length)
+        {
+            const issues = document.createElement("ul");
+            for (const conflict of conflicts)
+            {
+                appendText(issues, "li", conflict);
+            }
+            preview.append(issues);
+        }
+    }
+    element("import-confirm").disabled = !plan.some(({list, local, additions}) =>
+        additions.length || (!local && !list.entries.length));
+    const conflictCount = plan.reduce((count, item) => count + item.conflicts.length, 0);
+    element("import-summary").textContent = conflictCount
+        ? `${conflictCount} Konflikte werden übersprungen. Korrigiere sie in der Ursprungsliste und exportiere sie erneut.`
+        : "Prüfe, welche Listen und Stämme übernommen werden.";
+    return plan;
+}
+
 function showImport(data)
 {
     importCandidates = data.lists;
     const container = element("import-lists");
     container.replaceChildren();
-    const known = new Set(lists.map((list) => list.id));
     data.lists.forEach((list, index) => {
         const label = document.createElement("label");
         label.className = "import-list";
         const checkbox = document.createElement("input");
         checkbox.type = "checkbox";
         checkbox.value = String(index);
-        checkbox.disabled = known.has(list.id);
-        checkbox.checked = !checkbox.disabled;
+        checkbox.checked = true;
+        checkbox.addEventListener("change", showImportPlan);
         label.append(checkbox);
-        appendText(label, "span", `${list.name} · ${list.entries.length} Stämme${checkbox.disabled ? " · bereits vorhanden, wird nicht importiert" : ""}`);
+        appendText(label, "span", `${list.name} · ${list.entries.length} Stämme in der Datei`);
         container.append(label);
     });
-    element("import-summary").textContent = `${data.lists.length} ${data.lists.length === 1 ? "Liste gefunden" : "Listen gefunden"}. Bitte Auswahl prüfen.`;
+    showImportPlan();
     element("import-preview").hidden = false;
 }
 
@@ -408,51 +537,73 @@ element("import-confirm").addEventListener("click", () => {
         element("import-status").textContent = "Import nicht möglich: Die vorhandenen Browserdaten konnten nicht gelesen werden.";
         return;
     }
-    const chosen = Array.from(element("import-lists").querySelectorAll("input:checked:not(:disabled)"));
-    const existing = new Set(lists.map((list) => list.id));
-    const added = chosen.map((checkbox) => importCandidates[Number(checkbox.value)]).filter((list) => list && !existing.has(list.id));
-    if (!added.length)
+    try
     {
-        element("import-status").textContent = "Bitte mindestens eine neue Liste auswählen.";
+        if (localStorage.getItem(storageKey) !== lastSavedState)
+        {
+            element("import-status").textContent = "Die Holzlisten wurden in einem anderen Tab geändert. Öffne ForstWerk neu und prüfe den Import erneut.";
+            return;
+        }
+    }
+    catch (error)
+    {
+        element("import-status").textContent = "Die vorhandenen Holzlisten konnten nicht gelesen werden.";
         return;
     }
-    const seen = new Set();
-    for (const list of lists)
+    const preview = showImportPlan();
+    const selected = preview.filter(({list, local, additions}) =>
+        additions.length || (!local && !list.entries.length));
+    if (!selected.length)
     {
-        for (const entry of list.entries)
-        {
-            seen.add(JSON.stringify([polterKey(entry.polter), entry.number]));
-        }
+        return;
     }
-    for (const list of added)
+    const updated = new Map(lists.map((list) => [list.id, list]));
+    for (const {list, local, additions} of selected)
     {
-        for (const entry of list.entries)
-        {
-            const key = JSON.stringify([polterKey(entry.polter), entry.number]);
-            if (seen.has(key))
-            {
-                element("import-status").textContent = `Import nicht möglich: Stammnummer ${entry.number} ist im Polter „${entry.polter}“ bereits vorhanden. Bitte vor dem Import prüfen und ändern.`;
-                return;
-            }
-            seen.add(key);
-        }
+        const base = local || list;
+        const combined = [...(local?.entries || []), ...additions];
+        const nextNumber = combined.reduce((next, entry) => Math.max(next, entry.number + 1), base.nextNumber || 1);
+        updated.set(list.id, {...base, entries: combined, nextNumber});
     }
-    lists.push(...added);
+    const updatedNumbering = Object.assign(Object.create(null), nextByPolter);
     if (importNumbering)
     {
-        const keys = new Set(added.flatMap((list) => list.entries.map((entry) => polterKey(entry.polter))));
+        const keys = new Set(selected.flatMap(({additions}) => additions.map((entry) => polterKey(entry.polter))));
         for (const key of keys)
         {
             const candidate = importNumbering[key];
             if (Number.isSafeInteger(candidate) && candidate >= 1 && candidate <= 1000000001)
             {
-                nextByPolter[key] = Math.max(nextByPolter[key] || 1, candidate);
+                updatedNumbering[key] = Math.max(updatedNumbering[key] || 1, candidate);
             }
         }
     }
-    save();
+    const updatedLists = [...updated.values()];
+    if (!persistState({version: 2, lists: updatedLists, activeId, limits, nextFocus, nextByPolter: updatedNumbering}))
+    {
+        element("import-status").textContent = "Der Import konnte nicht gespeichert werden. Die Vorschau bleibt geöffnet.";
+        return;
+    }
+    lists = updatedLists;
+    if (!noActiveList)
+    {
+        entries = updated.get(activeId).entries;
+    }
+    nextByPolter = updatedNumbering;
+    updateListSelect();
     render();
-    element("import-status").textContent = storageAvailable ? `${added.length} ${added.length === 1 ? "Liste importiert" : "Listen importiert"}.` : "Import nur vorübergehend vorhanden: Speichern auf diesem Gerät nicht möglich.";
-    element("import-preview").hidden = true;
+    updateBackupReminder();
+    const additions = selected.reduce((count, item) => count + item.additions.length, 0);
+    const conflicts = preview.reduce((count, item) => count + item.conflicts.length, 0);
+    element("import-status").textContent = `${additions} neue Stämme in ${selected.length} Holzlisten übernommen.` +
+        (conflicts ? ` ${conflicts} Konflikte übersprungen.` : "");
+    if (conflicts)
+    {
+        element("import-confirm").disabled = true;
+    }
+    else
+    {
+        element("import-preview").hidden = true;
+    }
     element("import-file").value = "";
 });

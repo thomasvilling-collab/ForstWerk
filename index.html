@@ -33,7 +33,7 @@
             <div><p class="eyebrow">DEINE HOLZAUFNAHME</p><h1>Stämme erfassen</h1><p class="intro-copy">Einfach aufnehmen. Den Überblick behalten.</p></div>
             <div class="intro-icon" aria-hidden="true"><svg viewBox="0 0 44 44" fill="none"><circle cx="22" cy="22" r="16"/><circle cx="22" cy="22" r="11"/><circle cx="22" cy="22" r="6"/><path d="M22 6c6 7 8 18 2 32"/></svg></div>
         </div>
-        <div class="offline-panel" role="status" aria-live="polite"><span id="connection-status">Verbindung wird geprüft …</span><span id="offline-status">Offline-Verfügbarkeit wird geprüft …</span><button type="button" id="apply-update" hidden>Neue Version installieren</button><span id="update-status"></span><small>ForstWerk <span id="app-version">1.4.9</span></small></div>
+        <div class="offline-panel" role="status" aria-live="polite"><span id="connection-status">Verbindung wird geprüft …</span><span id="offline-status">Offline-Verfügbarkeit wird geprüft …</span><button type="button" id="apply-update" hidden>Neue Version installieren</button><span id="update-status"></span><small>ForstWerk <span id="app-version">1.5.1</span></small></div>
         <div class="backup-panel"><div><strong>Datensicherung</strong><span id="backup-reminder">Sicherung prüfen</span></div><button type="button" id="backup-all">Alle Listen sichern</button></div>
 
         <section class="polter-card card" aria-labelledby="polter-heading">
@@ -132,7 +132,7 @@
             <div class="exchange-actions"><button type="button" id="export-json">JSON speichern</button><button type="button" id="export-csv">CSV für Excel</button><button type="button" id="export-pdf">PDF / Drucken</button></div>
             <p class="list-hint">JSON für Sicherung und Datenaustausch · CSV für Tabellen · PDF über den Druckdialog speichern. Bitte angefangene Stämme vorher speichern.</p>
             <p id="export-status" role="status"></p>
-            <div class="import-area"><h3>Holzlisten importieren</h3><label class="field-label" for="import-file">ForstWerk-JSON auswählen</label><input id="import-file" type="file" accept=".json,application/json"><div id="import-preview" hidden><p id="import-summary"></p><div id="import-lists"></div><button type="button" id="import-confirm">Ausgewählte Listen importieren</button></div><p id="import-status" role="status"></p></div>
+            <div class="import-area"><h3>Holzlisten importieren</h3><label class="field-label" for="import-file">ForstWerk-JSON auswählen</label><input id="import-file" type="file" accept=".json,application/json"><div id="import-preview" hidden><p id="import-summary"></p><div id="import-lists"></div><div id="import-details" aria-live="polite"></div><button type="button" id="import-confirm">Auswahl übernehmen</button></div><p id="import-status" role="status"></p></div>
         </section>
         <section class="exchange-card card" aria-labelledby="lan-test-heading">
             <div class="section-top"><div><p class="eyebrow">DIREKTVERBINDUNG</p><h2 id="lan-test-heading">Holzliste per WLAN senden</h2></div><span class="section-icon" aria-hidden="true">↔</span></div>
