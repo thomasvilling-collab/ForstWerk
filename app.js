@@ -218,9 +218,12 @@ function validTopDiameter(value)
         Math.abs(value * 10 - Math.round(value * 10)) < 1e-7;
 }
 
+const sawlogAssortments = new Set(["Sägeholz", "Stammholz Nadel lang", "Standardlänge Nadel kurz B/C",
+    "Stammholz Nadel Palette kurz D", "Wertholz Nadel A (B)"]);
+
 function updateTopDiameterField()
 {
-    element("top-diameter-field").hidden = fields.assortment.value !== "Sägeholz";
+    element("top-diameter-field").hidden = !sawlogAssortments.has(fields.assortment.value);
 }
 
 function updateAssortments(selected = fields.assortment.value, preserveLegacy = false)
@@ -842,7 +845,7 @@ form.addEventListener("submit", (event) => {
     const length = parseNumber(fields.length.value);
     const bark = parseBark(fields.bark.value);
     const numberText = fields.number.value.trim();
-    const topDiameterText = fields.assortment.value === "Sägeholz" ? fields.topDiameter.value.trim() : "";
+    const topDiameterText = sawlogAssortments.has(fields.assortment.value) ? fields.topDiameter.value.trim() : "";
     const topDiameter = parseNumber(topDiameterText);
     const number = numberText === "" ? activeListNumber() : Number(numberText);
     const missing = [];
