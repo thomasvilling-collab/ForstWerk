@@ -218,12 +218,16 @@ function validTopDiameter(value)
         Math.abs(value * 10 - Math.round(value * 10)) < 1e-7;
 }
 
+const topDiameterMode = element("top-diameter-mode");
+const topBark = element("top-bark");
+
 const sawlogAssortments = new Set(["Sägeholz", "Stammholz Nadel lang", "Standardlänge Nadel kurz B/C",
     "Stammholz Nadel Palette kurz D", "Wertholz Nadel A (B)"]);
 
 function updateTopDiameterField()
 {
     element("top-diameter-field").hidden = !sawlogAssortments.has(fields.assortment.value);
+    updateTopBarkSuggestion();
 }
 
 function updateAssortments(selected = fields.assortment.value, preserveLegacy = false)
@@ -376,7 +380,7 @@ function switchList(id)
         refreshLocation();
     }
     fields.diameter.value = "";
-    fields.topDiameter.value = "";
+    resetTopDiameter();
     save();
     render();
     return true;
@@ -460,6 +464,70 @@ function stemVolume(entry)
     const diameter = netDiameter(entry);
     return diameter === null ? null : volumeOf(diameter, entry.length);
 }
+
+function validRecordedTopBark(entry)
+{
+    const gross = entry.topDiameterWithBarkCm;
+    return gross === undefined || (Number.isFinite(gross) && gross <= 155 &&
+        Math.abs(gross * 10 - Math.round(gross * 10)) < 1e-7 &&
+        validTopDiameter(entry.topDiameterCm) && gross >= entry.topDiameterCm && gross <= entry.diameter);
+}
+
+function updateTopBarkSuggestion()
+{
+    const diameter = parseNumber(fields.topDiameter.value);
+    const withBark = topDiameterMode.value === "gross" && diameter !== null;
+    const hint = element("top-diameter-hint");
+    element("top-bark-field").hidden = !withBark;
+    if (!withBark)
+    {
+        hint.textContent = "";
+        return;
+    }
+    const species = fields.species.value;
+    const proposal = suggestedBark(species, diameter);
+    const orientation = isBarkOrientation(species);
+    if (topBark.dataset.manual !== "true")
+    {
+        topBark.value = proposal === null || orientation ? "" : String(proposal);
+    }
+    const deduction = parseBark(topBark.value);
+    if (deduction !== null && validTopDiameter(diameter - deduction))
+    {
+        hint.textContent = "Zopf ohne Rinde: " + (diameter - deduction).toLocaleString("de-DE") + " cm.";
+    }
+    else if (orientation && proposal !== null)
+    {
+        hint.textContent = "Richtwert " + proposal + " cm. Bitte Abzug prüfen und eingeben." +
+            (species === "Kiefer" && Math.floor(diameter) <= 20 ? " Bei Spiegelrinde gilt 1 cm." : "");
+    }
+    else
+    {
+        hint.textContent = "Bitte den Rindenabzug prüfen und eingeben.";
+    }
+}
+
+function resetTopDiameter()
+{
+    fields.topDiameter.value = "";
+    topDiameterMode.value = "gross";
+    topBark.value = "";
+    topBark.dataset.manual = "false";
+    topBark.removeAttribute("aria-invalid");
+    updateTopBarkSuggestion();
+}
+
+topDiameterMode.addEventListener("change", () =>
+{
+    topBark.dataset.manual = "false";
+    updateTopBarkSuggestion();
+});
+topBark.addEventListener("input", () =>
+{
+    topBark.dataset.manual = String(topBark.value.trim() !== "");
+    topBark.removeAttribute("aria-invalid");
+    updateTopBarkSuggestion();
+});
 
 function updateBarkSuggestion()
 {
@@ -773,7 +841,20 @@ function startEdit(id)
     selectSpecies(entry.species);
     updateAssortments(entry.assortment, true);
     fields.diameter.value = String(entry.diameter).replace(".", ",");
-    fields.topDiameter.value = validTopDiameter(entry.topDiameterCm) ? String(entry.topDiameterCm).replace(".", ",") : "";
+    resetTopDiameter();
+    const recordedTopDiameter = entry.topDiameterWithBarkCm ?? entry.topDiameterCm;
+    if (Number.isFinite(recordedTopDiameter))
+    {
+        fields.topDiameter.value = String(recordedTopDiameter).replace(".", ",");
+        topDiameterMode.value = entry.topDiameterWithBarkCm === undefined ? "net" : "gross";
+        if (topDiameterMode.value === "gross")
+        {
+            const deduction = Math.round((recordedTopDiameter - entry.topDiameterCm) * 10) / 10;
+            topBark.value = String(deduction).replace(".", ",");
+            topBark.dataset.manual = String(isBarkOrientation(entry.species) || deduction !== suggestedBark(entry.species, recordedTopDiameter));
+        }
+    }
+    updateTopBarkSuggestion();
     fields.length.value = String(entry.length).replace(".", ",");
     fields.bark.dataset.manual = hasBark(entry) ? "true" : "false";
     fields.bark.value = hasBark(entry) ? String(entry.barkDeductionCm).replace(".", ",") : "";
@@ -798,7 +879,7 @@ function finishEdit()
     element("submit-entry").querySelector("span:nth-child(2)").textContent = "Stamm speichern";
     element("cancel-edit").hidden = true;
     fields.diameter.value = "";
-    fields.topDiameter.value = "";
+    resetTopDiameter();
     fields.number.value = "";
     fields.originPlot.querySelector("option[data-imported]")?.remove();
     const originId = lists.find((list) => list.id === activeId)?.defaultOriginPlotId;
@@ -846,7 +927,11 @@ form.addEventListener("submit", (event) => {
     const bark = parseBark(fields.bark.value);
     const numberText = fields.number.value.trim();
     const topDiameterText = sawlogAssortments.has(fields.assortment.value) ? fields.topDiameter.value.trim() : "";
-    const topDiameter = parseNumber(topDiameterText);
+    const measuredTopDiameter = parseNumber(topDiameterText);
+    const topWithBark = topDiameterMode.value === "gross";
+    const topDeduction = topWithBark ? parseBark(topBark.value) : 0;
+    const topDiameter = measuredTopDiameter !== null && topDeduction !== null ?
+        Math.round((measuredTopDiameter - topDeduction) * 1e8) / 1e8 : null;
     const number = numberText === "" ? activeListNumber() : Number(numberText);
     const missing = [];
     if ((numberText !== "" && !/^\d+$/.test(numberText)) || !Number.isSafeInteger(number) || number < 1 || number > 1000000000 || numberUsed(fields.polter.value, number, activeId, editingId || ""))
@@ -869,9 +954,20 @@ form.addEventListener("submit", (event) => {
     {
         missing.push([ fields.diameter, "gültigen Mittendurchmesser" ]);
     }
-    if (topDiameterText && !validTopDiameter(topDiameter))
+    if (topDiameterText && (measuredTopDiameter === null ||
+        Math.abs(measuredTopDiameter * 10 - Math.round(measuredTopDiameter * 10)) >= 1e-7 ||
+        measuredTopDiameter > (topWithBark ? 155 : 150)))
     {
-        missing.push([fields.topDiameter, "gültigen Zopfdurchmesser (2 bis 150 cm, höchstens eine Nachkommastelle)"]);
+        missing.push([fields.topDiameter, "gültigen Zopfdurchmesser mit höchstens einer Nachkommastelle"]);
+    }
+    else if (topDiameterText && topWithBark && diameter && measuredTopDiameter > diameter)
+    {
+        missing.push([fields.topDiameter, "einen Zopfdurchmesser bis zum Mittendurchmesser mit Rinde"]);
+    }
+    else if (topDiameterText && !validTopDiameter(topDiameter))
+    {
+        missing.push([topWithBark ? topBark : fields.topDiameter,
+            "gültigen Wert für den Zopf ohne Rinde (2 bis 150 cm, höchstens eine Nachkommastelle)"]);
     }
     else if (topDiameterText && diameter && bark !== null && bark < diameter &&
         topDiameter > diameter - bark + 1e-8)
@@ -929,6 +1025,10 @@ form.addEventListener("submit", (event) => {
     if (topDiameterText)
     {
         record.topDiameterCm = topDiameter;
+        if (topWithBark)
+        {
+            record.topDiameterWithBarkCm = measuredTopDiameter;
+        }
     }
     const selectedOrigin = fields.originPlot.selectedOptions[0];
     const previousOrigin = entries[index]?.originPlot;
@@ -1014,6 +1114,10 @@ Object.values(fields).forEach((field) => {
         if (field === fields.diameter || field === fields.species)
         {
             updateBarkSuggestion();
+        }
+        if (field === fields.topDiameter)
+        {
+            updateTopBarkSuggestion();
         }
         setVolume();
         updateLengthButtons();

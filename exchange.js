@@ -244,6 +244,7 @@ function validImport(data)
                 !Number.isFinite(entry.diameter) || entry.diameter <= 0 || entry.diameter > 1000 ||
                 !Number.isFinite(entry.length) || entry.length <= 0 || entry.length > 1000 ||
                 (entry.topDiameterCm !== undefined && !validTopDiameter(entry.topDiameterCm)) ||
+                !validRecordedTopBark(entry) ||
                 (entry.barkDeductionCm !== undefined && !hasBark(entry)) || !validOriginPlot(entry.originPlot))
             {
                 return false;
@@ -277,7 +278,8 @@ function stemImportDifferences(local, incoming)
         ["Sortiment", local.assortment, incoming.assortment],
         ["Güte", local.grade, incoming.grade],
         ["MD (cm)", local.diameter, incoming.diameter],
-        ["Zopf (cm)", local.topDiameterCm, incoming.topDiameterCm],
+        ["Zopf ohne Rinde (cm)", local.topDiameterCm, incoming.topDiameterCm],
+        ["Zopf mit Rinde (cm)", local.topDiameterWithBarkCm, incoming.topDiameterWithBarkCm],
         ["Länge (m)", local.length, incoming.length],
         ["Rindenabzug (cm)", local.barkDeductionCm, incoming.barkDeductionCm],
         ["Herkunft", local.originPlot?.id, incoming.originPlot?.id]
