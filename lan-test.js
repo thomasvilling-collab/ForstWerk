@@ -244,7 +244,6 @@ element("lan-send-button").addEventListener("click", () => {
         {
             return;
         }
-        save();
         const data = {format : exchangeFormat, version : 2, exportedAt : new Date().toISOString(), lists : selectedLists(), nextByPolter};
         payload = JSON.stringify(data);
         if (new Blob([payload]).size > 10 * 1024 * 1024)

@@ -459,7 +459,6 @@ element("export-json").addEventListener("click", () => {
     {
         return;
     }
-    save();
     const data = {format : exchangeFormat, version : 2, exportedAt : new Date().toISOString(), lists : selectedLists(), nextByPolter};
     downloadFile(exportName("json"), JSON.stringify(data, null, 2), "application/json;charset=utf-8");
 });

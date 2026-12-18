@@ -352,37 +352,32 @@ function hasUnsavedLocation()
     return readCoordinate(latitudeText) !== current.latitude || readCoordinate(longitudeText) !== current.longitude;
 }
 
+function confirmListSwitch()
+{
+    const hasPendingInput = editingId || fields.diameter.value.trim() || fields.topDiameter.value.trim() ||
+        fields.number.value.trim() || element("review-bark").open || hasUnsavedLocation();
+    return !hasPendingInput ||
+        window.confirm("Ungespeicherte Stamm- oder Standorteingaben verwerfen und die Liste wechseln?");
+}
+
 function switchList(id)
 {
-    const target = lists.find((list) => list.id === id);
-    if (!target)
-    {
-        return false;
-    }
-    if ((editingId || fields.diameter.value.trim() || fields.topDiameter.value.trim() || fields.number.value.trim() || element("review-bark").open || hasUnsavedLocation()) &&
-        !window.confirm("Ungespeicherte Stamm- oder Standorteingaben verwerfen und die Liste wechseln?"))
+    const pendingLists = listsWithCurrentDefaults();
+    const index = pendingLists.findIndex((list) => list.id === id);
+    const target = pendingLists[index];
+    if (!target || !confirmListSwitch())
     {
         updateListSelect();
         return false;
     }
-    if (!noActiveList)
+    const updatedTarget = {...target, defaults: {...target.defaults, polter: selectedPolter}};
+    pendingLists[index] = updatedTarget;
+    if (!persistLists(pendingLists, target.id))
     {
-        save();
-        finishEdit();
+        updateListSelect();
+        return false;
     }
-    noActiveList = false;
-    activeId = id;
-    entries = target.entries;
-    applyDefaults(target.defaults);
-    fields.polter.value = selectedPolter;
-    if (typeof refreshLocation === "function")
-    {
-        refreshLocation();
-    }
-    fields.diameter.value = "";
-    resetTopDiameter();
-    save();
-    render();
+    showSavedList(updatedTarget, updatedTarget.id);
     return true;
 }
 
@@ -562,29 +557,39 @@ function updateLengthButtons()
     });
 }
 
+function listsWithCurrentDefaults(polter = fields.polter.value)
+{
+    return lists.map((list) => !noActiveList && list.id === activeId ?
+        {...list, entries, defaults: {...currentDefaults(), polter}} : list);
+}
+
+function persistLists(pendingLists, savedActiveId = activeId)
+{
+    if (!persistState({version: 2, lists: pendingLists, activeId: savedActiveId, limits, nextFocus, nextByPolter}))
+    {
+        return false;
+    }
+    lists = pendingLists;
+    return true;
+}
+
 function save()
 {
-    if (storageBlocked)
+    if (!persistLists(listsWithCurrentDefaults()))
     {
-        return;
+        return false;
     }
-    if (!noActiveList)
-    {
-        const active = lists.find((list) => list.id === activeId);
-        active.entries = entries;
-        active.defaults = currentDefaults();
-    }
-    const state = {version : 2, lists, activeId, limits, nextFocus, nextByPolter};
     updateListSelect();
-    persistState(state);
-    if (typeof updateBackupReminder === "function")
-    {
-        updateBackupReminder();
-    }
+    updateBackupReminder();
+    return true;
 }
 
 function persistState(state)
 {
+    if (storageBlocked)
+    {
+        return false;
+    }
     try
     {
         if (localStorage.getItem(storageKey) !== lastSavedState)
@@ -898,13 +903,26 @@ function removeEntry(id)
     {
         return;
     }
-    entries.splice(index, 1);
+    const pendingEntries = entries.filter((entry) => entry.id !== id);
+    const pendingLists = lists.map((list) => list.id === activeId ?
+        {...list, entries: pendingEntries, defaults: currentDefaults()} : list);
+    if (!persistLists(pendingLists))
+    {
+        const status = element("storage-status");
+        status.textContent = "Stamm nicht gelöscht. " + status.textContent;
+        return;
+    }
+    entries = pendingEntries;
     if (editingId === id)
     {
         finishEdit();
     }
-    save();
-    render();
+    else
+    {
+        render();
+    }
+    updateListSelect();
+    updateBackupReminder();
 }
 
 function clearErrors()
@@ -1056,13 +1074,12 @@ form.addEventListener("submit", (event) => {
         updatedList.nextSequence = number + 1;
     }
     const updatedLists = lists.map(item => item === list ? updatedList : item);
-    if (storageBlocked || !persistState({version: 2, lists: updatedLists, activeId, limits, nextFocus, nextByPolter}))
+    if (!persistLists(updatedLists))
     {
         element("form-error").textContent = "Stamm nicht gespeichert. Deine Eingaben stehen weiterhin im Formular.";
         element("form-error").hidden = false;
         return;
     }
-    lists = updatedLists;
     entries = pendingEntries;
     finishEdit();
     updateListSelect();
@@ -1145,51 +1162,44 @@ function choosePolter(wanted)
 {
     if (polterKey(wanted) === polterKey(selectedPolter))
     {
-        fields.polter.value = wanted;
-        selectedPolter = wanted;
+        if (persistLists(listsWithCurrentDefaults(wanted)))
+        {
+            selectedPolter = wanted;
+        }
+        fields.polter.value = selectedPolter;
         restorePolterSelection();
-        save();
         return;
     }
-    if (!noActiveList && (editingId || fields.diameter.value.trim() || fields.topDiameter.value.trim() || fields.number.value.trim() || element("review-bark").open || hasUnsavedLocation()) &&
-        !window.confirm("Ungespeicherte Stamm- oder Standorteingaben verwerfen und den Polter wechseln?"))
+    if (!noActiveList && !confirmListSwitch())
     {
         fields.polter.value = selectedPolter;
         restorePolterSelection();
         return;
     }
-    if (!noActiveList)
-    {
-        fields.polter.value = selectedPolter;
-        save();
-        finishEdit();
-    }
-    selectedPolter = wanted;
-    fields.polter.value = wanted;
-    const current = lists.find((list) => list.id === activeId);
-    let target = current && matchesPolter(current, wanted) ? current : lists.find((list) => matchesPolter(list, wanted));
+    const pendingLists = listsWithCurrentDefaults(selectedPolter);
+    const current = pendingLists.find((list) => list.id === activeId);
+    let target = current && matchesPolter(current, wanted) ? current :
+        pendingLists.find((list) => matchesPolter(list, wanted));
     if (!target && current && !current.entries.length && !listPolters(current).length && wanted)
     {
-        current.polterName = wanted;
-        target = current;
+        target = {...current, polterName: wanted};
     }
     if (target)
     {
-        noActiveList = false;
-        activeId = target.id;
-        entries = target.entries;
-        applyDefaults(target.defaults);
-        fields.polter.value = wanted;
-        refreshLocation();
-        save();
-        render();
+        const index = pendingLists.findIndex((list) => list.id === target.id);
+        target = {...target, defaults: {...target.defaults, polter: wanted}};
+        pendingLists[index] = target;
     }
-    else
+    const savedActiveId = target?.id ?? activeId;
+    if (!persistLists(pendingLists, savedActiveId))
     {
-        noActiveList = true;
-        updateListSelect();
-        refreshLocation();
+        fields.polter.value = selectedPolter;
+        restorePolterSelection();
+        return;
     }
+    selectedPolter = wanted;
+    fields.polter.value = wanted;
+    showSavedList(target, savedActiveId);
 }
 
 fields.polter.addEventListener("change", () => choosePolter(fields.polter.value.trim()));
@@ -1227,16 +1237,12 @@ element("save-harvest-period").addEventListener("click", () => {
         status.textContent = "Bitte gültige Daten eingeben. Das Hiebende darf nicht vor dem Hiebbeginn liegen.";
         return;
     }
-    if (start.value)
-        list.harvestStart = start.value;
-    else
-        delete list.harvestStart;
-    if (end.value)
-        list.harvestEnd = end.value;
-    else
-        delete list.harvestEnd;
-    save();
-    status.textContent = storageAvailable ? "Hiebzeitraum gespeichert." : "Hiebzeitraum in diesem Gerät nicht gespeichert.";
+    const pendingLists = listsWithCurrentDefaults();
+    const index = pendingLists.findIndex((item) => item.id === activeId);
+    pendingLists[index] = {...pendingLists[index], harvestStart: start.value || undefined,
+        harvestEnd: end.value || undefined};
+    status.textContent = persistLists(pendingLists) ?
+        "Hiebzeitraum gespeichert." : "Hiebzeitraum konnte nicht gespeichert werden.";
 });
 applyListOrigin.addEventListener("click", () => {
     const list = noActiveList ? null : lists.find((item) => item.id === activeId);
@@ -1245,10 +1251,21 @@ applyListOrigin.addEventListener("click", () => {
         return;
     }
     const plot = originPlots.find((item) => item.id === listOriginPlot.value);
-    list.defaultOriginPlotId = plot?.id ?? "";
-    const assigned = setOpenOrigins(list.entries, plot);
-    fields.originPlot.value = list.defaultOriginPlotId;
-    save();
+    const pendingEntries = list.entries.map((entry) => ({...entry}));
+    const assigned = setOpenOrigins(pendingEntries, plot);
+    const updatedList = {
+        ...list, entries: pendingEntries, defaults: currentDefaults(), defaultOriginPlotId: plot?.id ?? ""
+    };
+    const pendingLists = lists.map((item) => item === list ? updatedList : item);
+    if (!persistLists(pendingLists))
+    {
+        listOriginStatus.textContent = "Herkunft konnte nicht gespeichert werden. Die Auswahl bleibt zur Prüfung erhalten.";
+        return;
+    }
+    entries = pendingEntries;
+    fields.originPlot.value = updatedList.defaultOriginPlotId;
+    updateListSelect();
+    updateBackupReminder();
     render();
     listOriginStatus.textContent = plot
         ? `Herkunft bei ${assigned} offenen Stämmen ergänzt. Für neue Stämme vorausgewählt.`
@@ -1259,10 +1276,36 @@ element("rename-list").addEventListener("click", () => {
     const name = window.prompt("Name der Holzliste:", list.name);
     if (name !== null && name.trim())
     {
-        list.name = name.trim().slice(0, 100);
-        save();
+        const newName = name.trim().slice(0, 100);
+        const pendingLists = listsWithCurrentDefaults().map((item) => item.id === list.id ?
+            {...item, name: newName} : item);
+        if (!persistLists(pendingLists))
+        {
+            element("storage-status").textContent = "Holzliste konnte nicht umbenannt werden.";
+            return;
+        }
+        updateListSelect();
     }
 });
+function showSavedList(list, savedActiveId)
+{
+    activeId = savedActiveId;
+    noActiveList = !list;
+    entries = list?.entries ?? [];
+    if (list)
+    {
+        applyDefaults(list.defaults);
+        fields.polter.value = selectedPolter;
+    }
+    else
+    {
+        refreshLocation();
+    }
+    finishEdit();
+    updateListSelect();
+    updateBackupReminder();
+}
+
 element("create-list").addEventListener("click", () => {
     const name = element("list-name").value.trim();
     if (!selectedPolter)
@@ -1284,24 +1327,26 @@ element("create-list").addEventListener("click", () => {
         element("list-start").focus();
         return;
     }
-    element("list-start-status").textContent = "";
+    const status = element("list-start-status");
+    status.textContent = "";
+    if (!confirmListSwitch())
+    {
+        return;
+    }
     const list = {id : makeId(),
         name, polterName : selectedPolter, entries : [], defaults : {polter : selectedPolter}, nextSequence : start};
-    lists.push(list);
+    const pendingLists = [...listsWithCurrentDefaults(), list];
+    if (!persistLists(pendingLists, list.id))
+    {
+        status.textContent = "Holzliste konnte nicht angelegt werden. Name und Startnummer bleiben für einen weiteren Versuch erhalten.";
+        return;
+    }
     element("list-name").value = "";
-    if (!switchList(list.id))
-    {
-        lists = lists.filter((item) => item.id !== list.id);
-        element("list-name").value = name;
-        updateListSelect();
-    }
-    else
-    {
-        element("list-start").value = "1";
-    }
+    element("list-start").value = "1";
+    showSavedList(list, list.id);
 });
 element("delete-list").addEventListener("click", () => {
-    if (lists.length <= 1)
+    if (noActiveList || lists.length <= 1)
     {
         return;
     }
@@ -1310,22 +1355,16 @@ element("delete-list").addEventListener("click", () => {
     {
         return;
     }
-    const next = lists.find((item) => item.id !== activeId && matchesPolter(item, selectedPolter));
-    if (!next)
+    const pendingLists = lists.filter((item) => item.id !== list.id);
+    const next = pendingLists.find((item) => matchesPolter(item, selectedPolter));
+    const nextActiveId = next?.id ?? pendingLists[0].id;
+    if (!persistLists(pendingLists, nextActiveId))
     {
-        lists = lists.filter((item) => item.id !== list.id);
-        noActiveList = true;
-        activeId = lists[0].id;
-        save();
-        updateListSelect();
-        refreshLocation();
+        const status = element("storage-status");
+        status.textContent = "Holzliste nicht gelöscht. " + status.textContent;
         return;
     }
-    if (switchList(next.id))
-    {
-        lists = lists.filter((item) => item.id !== list.id);
-        save();
-    }
+    showSavedList(next, nextActiveId);
 });
 restore();
 updateAssortments(fields.assortment.value);

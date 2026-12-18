@@ -143,6 +143,12 @@ element("apply-bark").addEventListener("click", () => {
             element("review-bark-status").textContent = "Bitte für jeden markierten Stamm einen gültigen Abzug kleiner als den Mittendurchmesser eingeben.";
             return;
         }
+        if (validTopDiameter(entry.topDiameterCm) && entry.topDiameterCm > entry.diameter - bark + 1e-8)
+        {
+            element("review-bark-status").textContent = "Stamm " + entry.number +
+                ": Der Zopfdurchmesser darf den Mittendurchmesser ohne Rinde nicht überschreiten.";
+            return;
+        }
         updates.push({entry, bark});
     }
     if (!updates.length)
@@ -154,13 +160,21 @@ element("apply-bark").addEventListener("click", () => {
     {
         return;
     }
-    updates.forEach((update) => {
-        update.entry.barkDeductionCm = update.bark;
-    });
-    save();
+    const deductions = new Map(updates.map(({entry, bark}) => [entry.id, bark]));
+    const pendingEntries = entries.map((entry) => deductions.has(entry.id) ?
+        {...entry, barkDeductionCm: deductions.get(entry.id)} : entry);
+    const pendingLists = lists.map((list) => list.id === activeId ?
+        {...list, entries: pendingEntries, defaults: currentDefaults()} : list);
+    if (!persistLists(pendingLists))
+    {
+        element("review-bark-status").textContent = "Rindenabzug konnte nicht gespeichert werden. Die Auswahl bleibt zur Prüfung geöffnet.";
+        return;
+    }
+    entries = pendingEntries;
+    updateListSelect();
+    updateBackupReminder();
     render();
-    element("review-bark-status").textContent = storageAvailable && !storageBlocked ?
-        `${updates.length} Stämme umgestellt.` : "Änderung nur vorübergehend vorhanden; Speicherung fehlgeschlagen.";
+    element("review-bark-status").textContent = `${updates.length} Stämme umgestellt.`;
 });
 
 function showSettings()
@@ -182,10 +196,17 @@ element("save-settings").addEventListener("click", () => {
         element("settings-status").textContent = "Bitte gültige Grenzen zwischen 0 und 1000 eingeben; der Anfang muss kleiner als das Ende sein.";
         return;
     }
+    const focus = element("next-focus").value;
+    const pendingLists = listsWithCurrentDefaults();
+    if (!persistState({version: 2, lists: pendingLists, activeId, limits: candidate, nextFocus: focus, nextByPolter}))
+    {
+        element("settings-status").textContent = "Einstellungen konnten nicht gespeichert werden.";
+        return;
+    }
+    lists = pendingLists;
     limits = candidate;
-    nextFocus = element("next-focus").value;
-    save();
-    element("settings-status").textContent = storageAvailable && !storageBlocked ? "Einstellungen gespeichert." : "Einstellungen nur vorübergehend vorhanden.";
+    nextFocus = focus;
+    element("settings-status").textContent = "Einstellungen gespeichert.";
 });
 element("backup-all").addEventListener("click", () => {
     if (storageBlocked)
@@ -193,7 +214,6 @@ element("backup-all").addEventListener("click", () => {
         element("backup-reminder").textContent = "Sicherung nicht möglich: Vorhandene Browserdaten konnten nicht gelesen werden.";
         return;
     }
-    save();
     const data = {format : exchangeFormat, version : 2, exportedAt : new Date().toISOString(), lists};
     const now = new Date();
     const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;

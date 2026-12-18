@@ -69,20 +69,31 @@ function refreshLocation()
     savedPolters.value = names.has(polterKey(selectedPolter)) ? polterKey(selectedPolter) : "";
 }
 
+function persistListLocation(list, location)
+{
+    const pendingLists = lists.map((item) => item === list ?
+        {...item, location, entries, defaults: currentDefaults()} : item);
+    if (!persistLists(pendingLists))
+    {
+        return false;
+    }
+    updateListSelect();
+    updateBackupReminder();
+    refreshLocation();
+    return true;
+}
+
 function storeLocation(latitude, longitude, accuracy)
 {
-    if (storageBlocked || noActiveList)
+    const list = activeList();
+    if (!list)
     {
-        element("location-status").textContent = "Standort kann nicht gespeichert werden. Bitte zuerst eine Holzliste auswählen.";
+        element("location-status").textContent = "Bitte zuerst eine Holzliste auswählen.";
         return;
     }
-    const list = activeList();
-    list.location = {latitude, longitude, accuracy};
-    save();
-    refreshLocation();
-    if (!storageAvailable)
+    if (!persistListLocation(list, {latitude, longitude, accuracy}))
     {
-        element("location-status").textContent = "Standort nur vorübergehend vorhanden: Speichern ist nicht möglich.";
+        element("location-status").textContent = "Standort konnte nicht gespeichert werden.";
     }
 }
 
@@ -158,8 +169,11 @@ element("clear-location").addEventListener("click", () => {
     {
         return;
     }
-    list.location = null;
-    save();
-    refreshLocation();
+    if (!persistListLocation(list, null))
+    {
+        element("location-status").textContent = "Standort konnte nicht entfernt werden.";
+        return;
+    }
+    element("location-status").textContent = "Standort entfernt.";
 });
 refreshLocation();
