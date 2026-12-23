@@ -54,6 +54,11 @@ function refreshLocation()
     {
         map.removeAttribute("href");
     }
+    refreshSavedPolters();
+}
+
+function refreshSavedPolters()
+{
     const savedPolters = element("saved-polter-select");
     const names = new Map();
     for (const item of lists)
@@ -66,6 +71,7 @@ function refreshLocation()
     savedPolters.replaceChildren(new Option(names.size ? "Polter auswählen" : "Keine gespeicherten Polter", ""),
         ...Array.from(names, ([key, name]) => new Option(name, key)));
     savedPolters.disabled = names.size === 0;
+    element("rename-polter").disabled = !names.has(polterKey(selectedPolter));
     savedPolters.value = names.has(polterKey(selectedPolter)) ? polterKey(selectedPolter) : "";
 }
 

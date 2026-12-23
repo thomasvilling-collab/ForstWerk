@@ -1160,6 +1160,7 @@ function restorePolterSelection()
 
 function choosePolter(wanted)
 {
+    element("rename-polter-status").textContent = "";
     if (polterKey(wanted) === polterKey(selectedPolter))
     {
         if (persistLists(listsWithCurrentDefaults(wanted)))
@@ -1271,6 +1272,90 @@ applyListOrigin.addEventListener("click", () => {
         ? `Herkunft bei ${assigned} offenen Stämmen ergänzt. Für neue Stämme vorausgewählt.`
         : "Vorauswahl für neue Stämme entfernt.";
 });
+element("rename-polter").addEventListener("click", () => {
+    const source = polterKey(selectedPolter);
+    if (!source || !lists.some((list) => listPolters(list).some((name) => polterKey(name) === source)))
+    {
+        return;
+    }
+    const status = element("rename-polter-status");
+    status.textContent = "";
+    const answer = window.prompt("Neuer Name für den Polter „" + selectedPolter + "“:", selectedPolter);
+    if (answer === null || answer.trim() === selectedPolter)
+    {
+        return;
+    }
+    const name = answer.trim();
+    if (!name || name.length > 100)
+    {
+        status.textContent = "Bitte einen Namen mit 1 bis 100 Zeichen eingeben.";
+        return;
+    }
+    const target = polterKey(name);
+    const isSource = (value) => typeof value === "string" && polterKey(value) === source;
+    const isTarget = (value) => typeof value === "string" && polterKey(value) === target;
+    if (target !== source && lists.some((list) =>
+        listPolters(list).some(isTarget) || isTarget(list.defaults?.polter) ||
+        list.entries.some((entry) => isTarget(entry.polter)) ||
+        list.locations?.some((location) => isTarget(location.name))))
+    {
+        status.textContent = "Ein Polter mit diesem Namen existiert bereits.";
+        return;
+    }
+    const pending = lists.map((list) => {
+        const updated = {...list};
+        if (isSource(list.polterName))
+        {
+            updated.polterName = name;
+        }
+        if (isSource(list.defaults?.polter))
+        {
+            updated.defaults = {...list.defaults, polter: name};
+        }
+        updated.entries = list.entries.map((entry) => isSource(entry.polter) ? {...entry, polter: name} : entry);
+        if (list.locations)
+        {
+            updated.locations = list.locations.map((location) =>
+                isSource(location.name) ? {...location, name} : location);
+        }
+        return updated;
+    });
+    const numbering = Object.assign(Object.create(null), nextByPolter);
+    if (source !== target && Object.prototype.hasOwnProperty.call(numbering, source))
+    {
+        numbering[target] = Math.max(numbering[target] || 1, numbering[source]);
+        delete numbering[source];
+    }
+    if (!persistState({version: 2, lists: pending, activeId, limits, nextFocus, nextByPolter: numbering}))
+    {
+        status.textContent = "Der Polter konnte nicht umbenannt werden. Bitte den Speicherstatus prüfen.";
+        return;
+    }
+    lists = pending;
+    nextByPolter = numbering;
+    entries = activeList()?.entries ?? [];
+    selectedPolter = name;
+    fields.polter.value = name;
+    updateListSelect();
+    refreshSavedPolters();
+    // Update legacy coordinate labels without resetting an unfinished GPS or stem entry.
+    for (const option of element("legacy-location").options)
+    {
+        if (option.value !== "")
+        {
+            const location = activeList()?.locations?.[Number(option.value)];
+            if (location)
+            {
+                option.textContent = location.name + ": " + location.latitude.toLocaleString("de-DE") +
+                    " / " + location.longitude.toLocaleString("de-DE");
+            }
+        }
+    }
+    render();
+    updateBackupReminder();
+    status.textContent = "Polter umbenannt in „" + name + "“.";
+});
+
 element("rename-list").addEventListener("click", () => {
     const list = lists.find((item) => item.id === activeId);
     const name = window.prompt("Name der Holzliste:", list.name);
