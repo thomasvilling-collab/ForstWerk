@@ -24,6 +24,7 @@
         <div class="header-inner">
             <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M16 5 7.5 17h4L8.5 22h15l-3-5h4L16 5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M16 22v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div>
             <div class="brand"><strong>ForstWerk</strong><span>HOLZAUFNAHME</span></div>
+            <a class="manual-link" href="docs/ForstWerk-Bedienungsanleitung.pdf" target="_blank" rel="noopener">Anleitung (PDF)</a>
             <div class="header-status"><span class="status-dot"></span> Waldaufnahme</div>
         </div>
     </header>
@@ -33,7 +34,7 @@
             <div><p class="eyebrow">DEINE HOLZAUFNAHME</p><h1>Stämme erfassen</h1><p class="intro-copy">Einfach aufnehmen. Den Überblick behalten.</p></div>
             <div class="intro-icon" aria-hidden="true"><svg viewBox="0 0 44 44" fill="none"><circle cx="22" cy="22" r="16"/><circle cx="22" cy="22" r="11"/><circle cx="22" cy="22" r="6"/><path d="M22 6c6 7 8 18 2 32"/></svg></div>
         </div>
-        <div class="offline-panel" role="status" aria-live="polite"><span id="connection-status">Verbindung wird geprüft …</span><span id="offline-status">Offline-Verfügbarkeit wird geprüft …</span><button type="button" id="apply-update" hidden>Neue Version installieren</button><span id="update-status"></span><small>ForstWerk <span id="app-version">1.5.11</span></small></div>
+        <div class="offline-panel" role="status" aria-live="polite"><span id="connection-status">Verbindung wird geprüft …</span><span id="offline-status">Offline-Verfügbarkeit wird geprüft …</span><button type="button" id="apply-update" hidden>Neue Version installieren</button><span id="update-status"></span><small>ForstWerk <span id="app-version">1.5.12</span></small></div>
         <div class="backup-panel"><div><strong>Datensicherung</strong><span id="backup-reminder">Sicherung prüfen</span></div><button type="button" id="backup-all">Alle Listen sichern</button></div>
 
         <section class="polter-card card" aria-labelledby="polter-heading">
@@ -44,13 +45,25 @@
             <input id="polter" type="text" maxlength="100" placeholder="z. B. Waldweg Nord" autocomplete="off">
         </section>
 
-        <section class="lists-card card" aria-labelledby="lists-heading">
-            <div class="section-top"><div><p class="eyebrow">VERKAUFSSORTIMENTE</p><h2 id="lists-heading">Meine Holzlisten</h2></div><span class="section-icon" aria-hidden="true">≡</span></div>
+        <details class="lists-card card">
+            <summary><h2 id="lists-heading">Holzlisten anlegen</h2></summary>
             <p id="list-context" class="list-hint" role="status"></p>
             <div class="list-create"><label class="field-label" for="list-name">Neue Holzliste</label><input id="list-name" maxlength="100" placeholder="z. B. Fichte Sägeholz" autocomplete="off"><div class="list-start-row"><label class="field-label" for="list-start">Startnummer für neue Liste</label><div class="list-create-row"><input id="list-start" type="text" inputmode="numeric" value="1" autocomplete="off"><button id="create-list" type="button">Liste anlegen</button></div><p id="list-start-status" class="form-error" role="alert"></p></div></div>
             <p class="list-hint">Jede Liste hat eine eigene fortlaufende Nummerierung.</p>
             <button id="rename-list" class="text-button" type="button">Liste umbenennen</button>
             <button id="delete-list" class="text-button list-delete" type="button">Aktive Liste löschen</button>
+        </details>
+
+        <section class="entry-card card" aria-labelledby="entry-heading">
+            <div class="section-top entry-title"><div><p class="eyebrow">NEUER STAMM</p><h2 id="entry-heading">Holzlisten</h2></div><span class="entry-number" id="next-number">STAMM 01</span></div>
+            <div class="entry-list-select">
+                <label class="field-label" for="list-select">Aktive Holzliste</label>
+                <select id="list-select"></select>
+                <label class="field-label" for="list-origin-plot">Herkunftsschlag der Holzliste</label>
+                <select id="list-origin-plot"><option value="">Keine Vorauswahl</option></select>
+                <button class="text-button" id="apply-list-origin" type="button">Für offene Stämme und neue Stämme setzen</button>
+                <p class="list-hint" id="list-origin-status" role="status"></p>
+            </div>
             <details class="location-box">
                 <summary>Standort der Holzliste</summary>
                 <p class="location-hint">Die Koordinaten gehören zur aktiven Holzliste.</p>
@@ -61,18 +74,6 @@
             <div class="defaults-grid">
                 <div><label class="field-label" for="species">Holzart</label><select id="species"><option value="">Bitte auswählen</option><option>Fichte</option><option>Tanne</option><option>Douglasie</option><option>Kiefer</option><option>Lärche</option><option>Buche</option><option>Esche</option><option>Eiche</option><option>Sonstige</option></select></div>
                 <div><label class="field-label" for="assortment">Sortiment</label><select id="assortment"><option value="">Bitte auswählen</option><option>Sägeholz</option><option>Industrieholz</option><option>Brennholz</option><option>Palisaden</option><option>Mastholz</option><option>Sonstiges</option></select></div>
-            </div>
-        </section>
-
-        <section class="entry-card card" aria-labelledby="entry-heading">
-            <div class="section-top entry-title"><div><p class="eyebrow">NEUER STAMM</p><h2 id="entry-heading">Maße &amp; Güte</h2></div><span class="entry-number" id="next-number">STAMM 01</span></div>
-            <div class="entry-list-select">
-                <label class="field-label" for="list-select">Aktive Holzliste</label>
-                <select id="list-select"></select>
-                <label class="field-label" for="list-origin-plot">Herkunftsschlag der Holzliste</label>
-                <select id="list-origin-plot"><option value="">Keine Vorauswahl</option></select>
-                <button class="text-button" id="apply-list-origin" type="button">Für offene Stämme und neue Stämme setzen</button>
-                <p class="list-hint" id="list-origin-status" role="status"></p>
             </div>
             <details id="harvest-period">
                 <summary>Hiebzeitraum der Holzliste</summary>
@@ -128,9 +129,11 @@
             <div class="stat-grid"><div><span>Stämme</span><strong id="count">0 <small>Stück</small></strong></div><div><span>Volumen ohne Rinde</span><strong id="volume">0,000 <small>fm</small></strong></div></div>
             <p id="unreviewed-note" class="list-hint" hidden></p>
             <details id="review-bark" class="capture-settings" hidden><summary>Bisherige Stämme auf Rindenabzug prüfen</summary><p class="list-hint">Vorschläge prüfen oder Abzüge eingeben. Nur markierte Stämme werden umgestellt.</p><button type="button" id="select-bark" class="text-button">Alle markieren</button><div id="review-bark-rows"></div><button type="button" id="apply-bark">Markierte Stämme übernehmen</button><p id="review-bark-status" role="status"></p></details>
-            <div class="list-heading"><h3>Erfasste Stämme</h3><span id="list-count">0 Einträge</span></div>
-            <div id="empty-state" class="empty-state"><div class="empty-icon" aria-hidden="true">＋</div><strong>Noch keine Stämme erfasst</strong><p>Dein erster Stamm erscheint hier.</p></div>
-            <ul id="entries" class="entry-list" aria-label="Erfasste Stämme"></ul>
+            <details class="summary-panel" id="recorded-stems">
+                <summary>Erfasste Stämme <span id="list-count">0 Einträge</span></summary>
+                <div id="empty-state" class="empty-state"><div class="empty-icon" aria-hidden="true">＋</div><strong>Noch keine Stämme erfasst</strong><p>Dein erster Stamm erscheint hier.</p></div>
+                <ul id="entries" class="entry-list" aria-label="Erfasste Stämme"></ul>
+            </details>
             <details class="summary-panel"><summary>Auswertung nach Stärkeklasse, Holzart, Güte und Sortiment</summary><div id="summary-content"></div><button type="button" id="export-summary-pdf">Auswertung als PDF / Drucken</button></details>
             <p class="footnote">Volumen rechnerisch nach der Zylinderformel. Angaben vor dem Verkauf prüfen.</p>
         </section>

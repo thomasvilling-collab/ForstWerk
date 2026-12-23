@@ -1,10 +1,10 @@
 "use strict";
 
-const VERSION = "1.5.11";
+const VERSION = "1.5.12";
 const CACHE_NAME = `forstwerk-app-${VERSION}`;
 const FILES = ["./", "./index.html", "./style.css", "./strength.js", "./app.js", "./locations.js",
     "./exchange.js", "./improvements.js", "./vendor/jsQR.js", "./receipt-crop.js", "./lan-test.js", "./offline.js",
-    "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
+    "./docs/ForstWerk-Bedienungsanleitung.pdf", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 const SCOPE = new URL(self.registration.scope);
 const INDEX_URL = new URL("index.html", SCOPE).href;
 const RESOURCE_URLS = new Set(FILES.map((file) => new URL(file, SCOPE).href));

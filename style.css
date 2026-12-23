@@ -17,7 +17,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .brand { display: flex; flex-direction: column; gap: 2px; }
 .brand strong { font-family: Georgia, serif; font-size: 23px; letter-spacing: .01em; line-height: 1; }
 .brand span { color: #b3cbbf; font-size: 9px; font-weight: 700; letter-spacing: .16em; }
-.header-status { margin-left: auto; color: #d5e8dc; font-size: 12px; display: flex; gap: 8px; align-items: center; }
+.manual-link { margin-left: auto; color: white; font-size: 13px; padding: 10px 0; text-underline-offset: .2em; }
+.header-status { color: #d5e8dc; font-size: 12px; display: flex; gap: 8px; align-items: center; }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #80bb91; display: inline-block; }
 .layout { max-width: 1130px; margin: 0 auto; padding: 30px 24px 46px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
 .page-intro { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; margin-bottom: 3px; }
@@ -163,8 +164,10 @@ select { appearance: none; padding-right: 36px; background-image: url("data:imag
 .stat-grid span { display: block; color: #718575; font-size: 12px; margin-bottom: 8px; }
 .stat-grid strong { color: #244f3b; font-size: 27px; letter-spacing: -.03em; }
 .stat-grid small { color: #7d9181; font-size: 12px; font-weight: 600; letter-spacing: 0; }
-.list-heading { display: flex; justify-content: space-between; align-items: baseline; padding: 23px 0 13px; border-bottom: 1px solid #edf1eb; }
-.list-heading span { color: #94a296; font-size: 11px; }
+.lists-card > summary { cursor: pointer; color: #315b40; }
+.lists-card > summary h2 { display: inline; }
+.lists-card[open] > summary { margin-bottom: 16px; }
+#list-count { float: right; color: #637766; font-size: 12px; font-weight: 500; }
 .empty-state { text-align: center; padding: 38px 12px 32px; color: #7b8f7f; }
 .empty-state strong { display: block; font-size: 13px; color: #506a57; margin-top: 11px; }
 .empty-state p { margin: 6px 0 0; font-size: 12px; }

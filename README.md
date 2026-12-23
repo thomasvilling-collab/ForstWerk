@@ -1,5 +1,9 @@
 # ForstWerk – erste Oberfläche
 
+## Bedienungsanleitung
+
+[PDF öffnen](docs/ForstWerk-Bedienungsanleitung.pdf) oder [Word-Fassung bearbeiten](docs/ForstWerk-Bedienungsanleitung.docx). In der App ist das PDF im Kopfbereich über „Anleitung (PDF)“ erreichbar und wird für die Offline-Nutzung gespeichert.
+
 ## WLAN-Verbindungstest
 
 In BelegWerk das gewünschte Angebot oder den Auftrag öffnen und „Per WLAN empfangen …“ wählen. In ForstWerk „QR-Code scannen“ wählen und die Kameraberechtigung freigeben. Nach dem Einlesen werden Adresse und einmaliger Code eingetragen. Mit „Ausgewählte Holzliste(n) senden“ wird die Auswahl aus dem Exportbereich an BelegWerk übertragen. Dort erscheint die vorhandene Vorschau; erst nach Auswahl, Preisangabe und Bestätigung werden Positionen in den aktuellen Entwurf übernommen. Die Übertragung läuft unverschlüsselt über HTTP und ist nur für ein vertrauenswürdiges WLAN gedacht. Die Kamera wird nach dem Einlesen, beim Schließen oder beim Verlassen der App gestoppt. Bei fehlender Kamerafreigabe können Adresse und Code von Hand eingetragen werden. Der Scan verwendet die lokal mitgelieferte Bibliothek jsQR 1.4.0 (Apache-2.0; Lizenz in `vendor/jsQR-LICENSE.txt`); es wird kein Scan-Dienst im Internet verwendet.
